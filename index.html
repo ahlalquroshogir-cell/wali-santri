@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Sistem Absensi Wali Santri - PP Bidayatul Hidayah</title>
+
+<!-- External Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- FIREBASE SDKs (Compat version for vanilla JS) -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #F5F0E1;
+  min-height: 100vh;
+  color: #333;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* ===== LOGIN PAGE ===== */
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  padding-top: max(20px, env(safe-area-inset-top));
+  background: linear-gradient(180deg, #FDF8E8 0%, #F5F0E1 100%);
+}
+.login-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+.login-header h1 {
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-size: 2.2em;
+  color: #2C2C2C;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.login-header .subtitle {
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-size: 1.1em;
+  color: #555;
+  line-height: 1.5;
+}
+.login-card {
+  background: #FFF9D6;
+  border-radius: 20px;
+  padding: 30px 25px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+}
+.login-tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 30px;
+}
+.login-tab {
+  flex: 1;
+  padding: 14px;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-family: 'Inter', sans-serif;
+}
+.login-tab.active { background: #FFF176; color: #333; }
+.login-tab:not(.active) { background: #FFFFFF; color: #666; }
+.login-form-group { margin-bottom: 18px; }
+.login-form-group label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+}
+.login-form-group input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 2px solid #E8E0C8;
+  border-radius: 12px;
+  font-size: 15px;
+  background: #FFFFFF;
+  font-family: 'Inter', sans-serif;
+  transition: border-color 0.3s;
+}
+.login-form-group input:focus { outline: none; border-color: #1B8A4A; }
+.btn-masuk {
+  width: 100%;
+  padding: 16px;
+  background: #FFFFFF;
+  border: 2px solid #E8E0C8;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: all 0.3s;
+  font-family: 'Inter', sans-serif;
+}
+.btn-masuk:hover { background: #F0EBD0; border-color: #1B8A4A; }
+.login-error {
+  background: #FFEBEE;
+  color: #C62828;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  margin-bottom: 15px;
+  display: none;
+  border-left: 4px solid #C62828;
+}
+.login-error.show { display: block; }
+.qr-login-container { display: none; text-align: center; }
+.qr-login-container.show { display: block; }
+#qr-reader-login {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #1B8A4A;
+  margin-bottom: 15px;
+}
+
+/* ===== DASHBOARD PAGE ===== */
+.dashboard-page {
+  display: none;
+  min-height: 100vh;
+  padding: 15px;
+  padding-bottom: 30px;
+  padding-top: max(15px, env(safe-area-inset-top));
+  max-width: 480px;
+  margin: 0 auto;
+}
+.dashboard-page.show { display: block; }
+
+.dash-header {
+  background: #1B8A4A;
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 12px rgba(27,138,74,0.3);
+}
+.dash-header-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.dash-header-menu {
+  background: none;
+  border: none;
+  color: #FFFFFF;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 4px 8px;
+  line-height: 1;
+}
+
+.stats-card {
+  background: #F0EBD8;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.chart-container {
+  width: 160px;
+  height: 160px;
+  flex-shrink: 0;
+  position: relative;
+}
+.stats-date {
+  flex: 1;
+  font-size: 14px;
+  color: #555;
+  line-height: 1.6;
+}
+.stats-date strong { color: #333; font-size: 15px; }
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.legend-item { display: flex; align-items: center; gap: 4px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+.perolehan-section { margin-bottom: 20px; }
+.perolehan-title { font-size: 16px; font-weight: 700; color: #333; margin-bottom: 10px; }
+.perolehan-bar-container {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 15px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid #1B8A4A;
+  height: 44px;
+}
+.perolehan-bar-fill {
+  background: #1B8A4A;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding-left: 14px;
+  font-weight: 700;
+  color: #FFFFFF;
+  font-size: 16px;
+  transition: width 0.5s;
+}
+.perolehan-bar-empty {
+  flex: 1;
+  background: #FFFFFF;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 14px;
+  font-weight: 700;
+  color: #333;
+  font-size: 16px;
+}
+.btn-lihat-perolehan {
+  width: 100%;
+  padding: 14px;
+  background: #1B8A4A;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  transition: background 0.3s;
+}
+.btn-lihat-perolehan:hover { background: #15733D; }
+
+.absensi-list-section {
+  background: #FFF9D6;
+  border-radius: 16px;
+  padding: 20px;
+}
+.absensi-item-card {
+  background: #FFF59D;
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.absensi-item-card:last-child { margin-bottom: 0; }
+.absensi-item-card:hover { background: #FFF176; transform: translateX(3px); }
+.absensi-item-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #333;
+  flex: 1;
+  padding-right: 10px;
+}
+.absensi-item-btn {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1B8A4A;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  flex-shrink: 0;
+}
+
+/* ===== DETAIL PAGE - NATIVE BACK BUTTON ===== */
+.detail-page {
+  display: none;
+  min-height: 100vh;
+  padding-bottom: 30px;
+  max-width: 480px;
+  margin: 0 auto;
+  background: #F5F0E1;
+}
+.detail-page.show { display: block; }
+
+.detail-native-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: #FFF9D6;
+  border-bottom: 1px solid #E8E0C8;
+  padding: 12px 8px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+.native-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  color: #1B8A4A;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 10px 12px;
+  border-radius: 10px;
+  transition: all 0.2s;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.native-back-btn:active {
+  background: rgba(27,138,74,0.1);
+  transform: scale(0.96);
+}
+.native-back-btn svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #1B8A4A;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.native-back-btn .back-text {
+  font-size: 15px;
+}
+.detail-native-title {
+  flex: 1;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: #333;
+  padding-right: 40px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-content {
+  padding: 15px;
+}
+.detail-header {
+  font-size: 20px;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #E8E0C8;
+}
+.detail-card-container {
+  background: #FFF9D6;
+  border-radius: 16px;
+  padding: 20px;
+}
+.detail-item {
+  background: #FFF59D;
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+}
+.detail-item:last-child { margin-bottom: 0; }
+.detail-item-title {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 4px;
+}
+.detail-item-value {
+  font-size: 15px;
+  font-weight: 600;
+  color: #333;
+}
+.detail-item-combined {
+  font-size: 15px;
+  font-weight: 600;
+  color: #333;
+  line-height: 1.5;
+}
+.detail-item-combined .tanggal-text {
+  font-weight: 700;
+  color: #1B8A4A;
+}
+.detail-item-combined .status-text {
+  font-weight: 600;
+  color: #333;
+}
+.detail-item-combined .separator {
+  color: #999;
+  margin: 0 6px;
+}
+
+/* Menu Dropdown */
+.menu-dropdown {
+  position: absolute;
+  top: 60px;
+  right: 15px;
+  background: #FFFFFF;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+  padding: 8px 0;
+  display: none;
+  z-index: 100;
+  min-width: 180px;
+}
+.menu-dropdown.show { display: block; }
+.menu-dropdown-item {
+  padding: 12px 20px;
+  font-size: 14px;
+  color: #333;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.menu-dropdown-item:hover { background: #F5F0E1; }
+.menu-dropdown-item.danger { color: #C62828; }
+
+/* Toast */
+.toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1B8A4A;
+  color: #fff;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  z-index: 9999;
+  display: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  max-width: 90%;
+  text-align: center;
+}
+.toast.show { display: block; animation: slideDown 0.3s ease; }
+@keyframes slideDown {
+  from { transform: translateX(-50%) translateY(-20px); opacity: 0; }
+  to { transform: translateX(-50%) translateY(0); opacity: 1; }
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+  .login-header h1 { font-size: 1.8em; }
+  .stats-card { flex-direction: column; }
+  .chart-container { width: 140px; height: 140px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN PAGE ===== -->
+<div class="login-page" id="loginPage">
+  <div class="login-header">
+    <h1>Log In Wali Santri</h1>
+    <div class="subtitle">
+      Pondok Pesantren Bidayatul Hidayah<br>
+      Asrama Ahlal Quro' Shoogir
+    </div>
+  </div>
+  <div class="login-card">
+    <div class="login-tabs">
+      <button class="login-tab active" id="tabLogin" onclick="switchLoginTab('login')">log in</button>
+      <button class="login-tab" id="tabScan" onclick="switchLoginTab('scan')">scan qr</button>
+    </div>
+    <div id="loginFormContainer">
+      <div class="login-error" id="loginError">Username atau password salah!</div>
+      <div class="login-form-group">
+        <label>username</label>
+        <input type="text" id="loginUsername" placeholder="Masukkan username" autocomplete="off">
+      </div>
+      <div class="login-form-group">
+        <label>pasword</label>
+        <input type="password" id="loginPassword" placeholder="Masukkan password">
+      </div>
+      <button class="btn-masuk" onclick="doLogin()">Masuk</button>
+    </div>
+    <div class="qr-login-container" id="qrLoginContainer">
+      <div id="qr-reader-login"></div>
+      <p style="font-size:13px;color:#888;margin-top:10px;">Arahkan kamera ke QR Code santri</p>
+    </div>
+  </div>
+</div>
+
+<!-- ===== DASHBOARD PAGE ===== -->
+<div class="dashboard-page" id="dashboardPage">
+  <div style="position:relative;">
+    <div class="dash-header">
+      <div class="dash-header-name" id="dashNamaSantri">Nama Santri</div>
+      <button class="dash-header-menu" onclick="toggleMenu()">⋮</button>
+    </div>
+    <div class="menu-dropdown" id="menuDropdown">
+      <div class="menu-dropdown-item" onclick="showQRCode()">🎫 Lihat QR Code</div>
+      <div class="menu-dropdown-item danger" onclick="doLogout()">🚪 Keluar</div>
+    </div>
+  </div>
+
+  <div class="stats-card">
+    <div>
+      <div class="chart-container">
+        <canvas id="attendanceChart"></canvas>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#FFD600;"></span> Hadir</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#1565C0;"></span> Pulang</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#D32F2F;"></span> Absen</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#283593;"></span> Izin</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#2E7D32;"></span> Sakit</div>
+      </div>
+    </div>
+    <div class="stats-date" id="statsDateRange">
+      Dari tanggal<br><strong>28 Oktober 2026</strong><br>sampai tanggal<br><strong>28 November 2026</strong>
+    </div>
+  </div>
+
+  <div class="perolehan-section">
+    <div class="perolehan-title">Perolehan Juz</div>
+    <div class="perolehan-bar-container">
+      <div class="perolehan-bar-fill" id="perolehanBarFill" style="width:3.33%;">1</div>
+      <div class="perolehan-bar-empty">30</div>
+    </div>
+    <button class="btn-lihat-perolehan" onclick="showPerolehanDetail()">Lihat Perolehan</button>
+  </div>
+
+  <div class="absensi-list-section" id="absensiListSection"></div>
+</div>
+
+<!-- ===== PEROLEHAN DETAIL PAGE ===== -->
+<div class="detail-page" id="perolehanDetailPage">
+  <div class="detail-native-header">
+    <button class="native-back-btn" onclick="handleBackClick()" aria-label="Kembali">
+      <svg viewBox="0 0 24 24">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+      <span class="back-text">Kembali</span>
+    </button>
+    <div class="detail-native-title">Rekap Perolehan</div>
+  </div>
+  <div class="detail-content">
+    <div class="detail-card-container" id="perolehanDetailList"></div>
+  </div>
+</div>
+
+<!-- ===== ABSENSI DETAIL PAGE ===== -->
+<div class="detail-page" id="absensiDetailPage">
+  <div class="detail-native-header">
+    <button class="native-back-btn" onclick="handleBackClick()" aria-label="Kembali">
+      <svg viewBox="0 0 24 24">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+      <span class="back-text">Kembali</span>
+    </button>
+    <div class="detail-native-title" id="absensiDetailTitle">Absensi</div>
+  </div>
+  <div class="detail-content">
+    <div class="detail-card-container" id="absensiDetailList"></div>
+  </div>
+</div>
+
+<!-- QR Modal -->
+<div id="qrModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:1000;justify-content:center;align-items:center;padding:20px;">
+  <div style="background:#FFF9D6;border-radius:20px;padding:30px;text-align:center;max-width:350px;width:100%;">
+    <h3 style="margin-bottom:15px;color:#333;">QR Code Santri</h3>
+    <div id="qrDisplay" style="display:inline-block;padding:15px;background:#fff;border-radius:12px;"></div>
+    <div id="qrCodeText" style="margin-top:12px;font-family:monospace;font-size:14px;color:#1B8A4A;font-weight:bold;"></div>
+    <button onclick="closeQRModal()" style="margin-top:15px;padding:12px 30px;background:#1B8A4A;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;">Tutup</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== FIREBASE CONFIGURATION =====
+const firebaseConfig = {
+  apiKey: "AIzaSyC2GbrO1vcURAHkHVTtjrRtjWODTZUNFjk",
+  authDomain: "rekap-7b19b.firebaseapp.com",
+  projectId: "rekap-7b19b",
+  storageBucket: "rekap-7b19b.firebasestorage.app",
+  messagingSenderId: "456684750167",
+  appId: "1:456684750167:web:789e0aa2bc29e5b7026a12",
+  measurementId: "G-6T0N37C8FT"
+};
+
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// ===== DATA & STATE =====
+let dataList = [];
+let absensiProgramList = [];
+let absensiList = [];
+let perolehanList = [];
+let counterUser = 1, counterAbsensiProgram = 1, counterAbsensi = 1, counterPerolehan = 1;
+let currentLoggedInUser = null;
+let attendanceChart = null;
+let html5QrCodeLogin = null;
+let detailPageStack = [];
+
+const HARI_MAP = {0:'Minggu',1:'Senin',2:'Selasa',3:'Rabu',4:'Kamis',5:'Jumat',6:'Sabtu'};
+const BULAN_NAMA = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const BULAN_SINGKAT = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+// ===== UTILITY =====
+function getLocalDateStr(date) {
+  date = date || new Date();
+  return date.getFullYear() + '-' + String(date.getMonth()+1).padStart(2,'0') + '-' + String(date.getDate()).padStart(2,'0');
+}
+function parseLocalDate(str) {
+  if (!str) return new Date();
+  const p = str.split('-');
+  return new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2]));
+}
+function formatTanggal(tgl) {
+  if (!tgl) return '-';
+  const d = parseLocalDate(tgl);
+  return d.getDate() + ' ' + BULAN_NAMA[d.getMonth()] + ' ' + d.getFullYear();
+}
+function formatTanggalShort(tgl) {
+  if (!tgl) return '-';
+  const d = parseLocalDate(tgl);
+  return d.getDate() + ' ' + BULAN_SINGKAT[d.getMonth()];
+}
+function getTodayStr() { return getLocalDateStr(new Date()); }
+function getTodayHari() { return HARI_MAP[new Date().getDay()]; }
+function getCurrentBulan() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+}
+function formatBulanLabel(bulanStr) {
+  if (!bulanStr) return '-';
+  const p = bulanStr.split('-');
+  return BULAN_NAMA[parseInt(p[1])-1] + ' ' + p[0];
+}
+function esc(s) {
+  return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function showToast(msg, color) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = color || '#1B8A4A';
+  t.classList.add('show');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove('show'), 3000);
+}
+const norm = v => String(v||'').trim().toLowerCase();
+
+function capitalizeWords(str) {
+  if (!str) return '';
+  return str.split(' ').map(word => {
+    if (!word) return word;
+    return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  }).join(' ');
+}
+
+// ===== FIREBASE STORAGE =====
+async function saveData() {
+  try {
+    await db.collection('app_state').doc('main_data').set({
+      dataList: dataList,
+      absensiProgramList: absensiProgramList,
+      absensiList: absensiList,
+      perolehanList: perolehanList,
+      counters: {
+        user: counterUser,
+        program: counterAbsensiProgram,
+        absensi: counterAbsensi,
+        perolehan: counterPerolehan
+      },
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    console.log("Data saved to Firebase");
+  } catch(e) { 
+    console.error('Save error:', e); 
+    showToast('Gagal menyimpan ke database!', '#C62828');
+  }
+}
+
+function loadData() {
+  db.collection('app_state').doc('main_data').onSnapshot((doc) => {
+    if (doc.exists) {
+      const d = doc.data();
+      dataList = d.dataList || [];
+      absensiProgramList = d.absensiProgramList || [];
+      absensiList = d.absensiList || [];
+      perolehanList = d.perolehanList || [];
+      
+      if(d.counters) {
+        counterUser = d.counters.user || 1;
+        counterAbsensiProgram = d.counters.program || 1;
+        counterAbsensi = d.counters.absensi || 1;
+        counterPerolehan = d.counters.perolehan || 1;
+      }
+
+      // Restore session from localStorage
+      try {
+        const session = localStorage.getItem('absensiSession22');
+        if (session) {
+          const s = JSON.parse(session);
+          if (s && s.id) {
+            const user = dataList.find(u => u.id === s.id);
+            if (user) {
+              currentLoggedInUser = { id: user.id, nama: user.nama, jenjang: user.jenjang, username: user.username, kodeAkses: user.kodeAkses };
+            }
+          }
+        }
+      } catch(e) {}
+
+      // If user is logged in, ensure dashboard is shown and rendered
+      if (currentLoggedInUser) {
+        showDashboard();
+      }
+      console.log("Data loaded from Firebase (Real-time)");
+    } else {
+      console.log("No data found in Firebase. Starting fresh.");
+    }
+  }, (error) => {
+    console.error("Listener error:", error);
+    showToast('Koneksi Database Terputus', '#C62828');
+  });
+}
+
+function saveSession() {
+  if (currentLoggedInUser) {
+    localStorage.setItem('absensiSession22', JSON.stringify({ id: currentLoggedInUser.id, loginTime: new Date().toISOString() }));
+  } else {
+    localStorage.removeItem('absensiSession22');
+  }
+}
+
+// ===== SYNC ENTRI =====
+function syncEntri() {
+  const todayStr = getTodayStr();
+  const todayDate = parseLocalDate(todayStr);
+  let created = 0;
+  absensiProgramList.forEach(p => {
+    const mulaiStr = p.tanggalDibuat || todayStr;
+    const mulaiDate = parseLocalDate(mulaiStr);
+    for (let d = new Date(mulaiDate.getTime()); d <= todayDate; d.setDate(d.getDate()+1)) {
+      const hari = HARI_MAP[d.getDay()];
+      if (!p.hariWajib.includes(hari)) continue;
+      const tglStr = getLocalDateStr(d);
+      const exists = absensiList.some(a => a.absensiProgramId === p.id && a.tanggal === tglStr);
+      if (exists) continue;
+      absensiList.push({
+        id: 'ENT-' + String(counterAbsensi++).padStart(4,'0'),
+        absensiProgramId: p.id,
+        namaKegiatan: p.nama + ' - ' + formatTanggalShort(tglStr),
+        tanggal: tglStr,
+        jadwal: hari,
+        peserta: p.peserta.slice(),
+        hadir: [],
+        waktuMulai: p.waktuMulai || '00:00',
+        waktuSelesai: p.waktuSelesai || '23:59',
+        telatAktif: p.telatAktif,
+        telatDari: p.telatDari,
+        telatSampai: p.telatSampai
+      });
+      created++;
+    }
+  });
+  if (created > 0) saveData();
+  return created;
+}
+
+// ===== STATUS =====
+function getStatusRekap(entri, userId) {
+  const h = (entri.hadir || []).find(x => x.id === userId);
+  if (h) return h.status;
+  const todayStr = getTodayStr();
+  const entriDate = parseLocalDate(entri.tanggal);
+  const todayDate = parseLocalDate(todayStr);
+  if (entriDate < todayDate) return 'Absen';
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const selesai = entri.waktuSelesai ? parseTime(entri.waktuSelesai) : 2359;
+  if (nowMinutes > selesai) return 'Absen';
+  return 'Belum Hadir';
+}
+function parseTime(timeStr) {
+  if (!timeStr) return 0;
+  const parts = timeStr.split(' ')[0].split(':');
+  return parseInt(parts[0]) * 60 + parseInt(parts[1] || 0);
+}
+
+// ===== LOGIN TAB =====
+function switchLoginTab(tab) {
+  document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+  document.getElementById('tabScan').classList.toggle('active', tab === 'scan');
+  document.getElementById('loginFormContainer').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('qrLoginContainer').classList.toggle('show', tab === 'scan');
+  if (tab === 'scan') startQRLoginScanner();
+  else stopQRLoginScanner();
+}
+
+function doLogin() {
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const errorEl = document.getElementById('loginError');
+  const user = dataList.find(u => norm(u.username) === norm(username) && u.password === password);
+  if (!user) {
+    errorEl.textContent = '❌ Username atau password salah!';
+    errorEl.classList.add('show');
+    setTimeout(() => errorEl.classList.remove('show'), 3000);
+    return;
+  }
+  currentLoggedInUser = { id: user.id, nama: user.nama, jenjang: user.jenjang, username: user.username, kodeAkses: user.kodeAkses };
+  saveSession();
+  showDashboard();
+  showToast('👋 Selamat datang, ' + user.nama + '!');
+}
+
+function doLogout() {
+  if (!confirm('Yakin ingin keluar?')) return;
+  currentLoggedInUser = null;
+  saveSession();
+  document.getElementById('dashboardPage').classList.remove('show');
+  document.getElementById('loginPage').style.display = 'flex';
+  document.getElementById('loginUsername').value = '';
+  document.getElementById('loginPassword').value = '';
+  closeMenu();
+  showToast('👋 Anda telah keluar', '#666');
+}
+
+function startQRLoginScanner() {
+  if (html5QrCodeLogin) return;
+  try {
+    html5QrCodeLogin = new Html5Qrcode('qr-reader-login');
+    html5QrCodeLogin.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 220, height: 220 } },
+      onQRLoginSuccess,
+      () => {}
+    ).catch(err => showToast('❌ Gagal akses kamera', '#C62828'));
+  } catch(e) { showToast('❌ Error scanner', '#C62828'); }
+}
+function stopQRLoginScanner() {
+  if (!html5QrCodeLogin) return;
+  const inst = html5QrCodeLogin;
+  html5QrCodeLogin = null;
+  inst.stop().then(() => inst.clear()).catch(() => {});
+}
+function onQRLoginSuccess(text) {
+  if (!text.startsWith('ACCESS:')) { showToast('❌ QR Tidak Valid', '#C62828'); return; }
+  const kode = text.replace('ACCESS:', '');
+  const user = dataList.find(d => norm(d.kodeAkses) === norm(kode));
+  if (!user) { showToast('❌ Kode tidak terdaftar', '#C62828'); return; }
+  currentLoggedInUser = { id: user.id, nama: user.nama, jenjang: user.jenjang, username: user.username, kodeAkses: user.kodeAkses };
+  saveSession();
+  stopQRLoginScanner();
+  showDashboard();
+  showToast('👋 Selamat datang, ' + user.nama + '!');
+}
+
+// ===== DASHBOARD =====
+function showDashboard() {
+  document.getElementById('loginPage').style.display = 'none';
+  document.getElementById('dashboardPage').classList.add('show');
+  document.getElementById('perolehanDetailPage').classList.remove('show');
+  document.getElementById('absensiDetailPage').classList.remove('show');
+  detailPageStack = [];
+  syncEntri();
+  renderDashboard();
+}
+
+function renderDashboard() {
+  if (!currentLoggedInUser) return;
+  const userId = currentLoggedInUser.id;
+  const user = dataList.find(u => u.id === userId);
+  if (!user) { doLogout(); return; }
+
+  document.getElementById('dashNamaSantri').textContent = user.nama;
+
+  const today = new Date();
+  const startDate = new Date(today);
+  startDate.setDate(startDate.getDate() - 29);
+  document.getElementById('statsDateRange').innerHTML =
+    'Dari tanggal<br><strong>' + formatTanggal(getLocalDateStr(startDate)) + '</strong><br>sampai tanggal<br><strong>' + formatTanggal(getTodayStr()) + '</strong>';
+
+  const entriList = absensiList.filter(a => a.tanggal >= getLocalDateStr(startDate) && a.tanggal <= getTodayStr() && a.peserta.includes(userId));
+  let stats = { Hadir: 0, Pulang: 0, Absen: 0, Izin: 0, Sakit: 0, Telat: 0 };
+  entriList.forEach(a => {
+    const status = getStatusRekap(a, userId);
+    if (status === 'Hadir') stats.Hadir++;
+    else if (status === 'Pulang') stats.Pulang++;
+    else if (status === 'Absen') stats.Absen++;
+    else if (status === 'Izin') stats.Izin++;
+    else if (status === 'Sakit') stats.Sakit++;
+    else if (status === 'Telat') stats.Telat++;
+  });
+
+  renderChart(stats);
+
+  const juzData = hitungPersentaseJuz(userId);
+  const fillPct = Math.max((juzData.totalJuz / 30) * 100, 3.33);
+  document.getElementById('perolehanBarFill').style.width = fillPct + '%';
+  document.getElementById('perolehanBarFill').textContent = juzData.totalJuz || 1;
+
+  renderAbsensiListCards();
+}
+
+function hitungPersentaseJuz(userId) {
+  const perolehanUser = perolehanList.filter(p => p.userId === userId);
+  const allJuz = new Set();
+  perolehanUser.forEach(p => {
+    if (p.juzList && Array.isArray(p.juzList)) p.juzList.forEach(j => allJuz.add(j));
+  });
+  return { totalJuz: allJuz.size, persen: Math.round((allJuz.size / 30) * 100), juzArray: Array.from(allJuz).sort((a,b) => a-b) };
+}
+
+function renderChart(stats) {
+  const ctx = document.getElementById('attendanceChart');
+  if (!ctx) return;
+  if (attendanceChart) attendanceChart.destroy();
+
+  const data = [stats.Hadir, stats.Pulang, stats.Absen, stats.Izin, stats.Sakit];
+  const total = data.reduce((a,b) => a+b, 0);
+  if (total === 0) {
+    attendanceChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Hadir','Pulang','Absen','Izin','Sakit'],
+        datasets: [{ data: [1,1,1,1,1], backgroundColor: ['#E0E0E0','#E0E0E0','#E0E0E0','#E0E0E0','#E0E0E0'], borderWidth: 0 }]
+      },
+      options: { cutout: '60%', plugins: { legend: { display: false } }, responsive: true, maintainAspectRatio: false }
+    });
+    return;
+  }
+
+  attendanceChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Hadir','Pulang','Absen','Izin','Sakit'],
+      datasets: [{
+        data: data,
+        backgroundColor: ['#FFD600','#1565C0','#D32F2F','#283593','#2E7D32'],
+        borderWidth: 2,
+        borderColor: '#F0EBD8'
+      }]
+    },
+    options: {
+      cutout: '55%',
+      plugins: { legend: { display: false } },
+      responsive: true,
+      maintainAspectRatio: false
+    }
+  });
+}
+
+function renderAbsensiListCards() {
+  const container = document.getElementById('absensiListSection');
+  const programs = absensiProgramList.filter(p => p.peserta.includes(currentLoggedInUser.id));
+  if (programs.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:30px;color:#999;">Belum ada program absensi.</div>';
+    return;
+  }
+  container.innerHTML = programs.map((p, i) => {
+    const namaProgram = capitalizeWords(p.nama || 'Absensi');
+    const displayText = 'Absensi ' + namaProgram;
+    return '<div class="absensi-item-card" onclick="showAbsensiDetail(\'' + p.id + '\')">' +
+      '<span class="absensi-item-name">' + esc(displayText) + '</span>' +
+      '<button class="absensi-item-btn">lihat</button>' +
+      '</div>';
+  }).join('');
+}
+
+// ===== MENU =====
+function toggleMenu() {
+  document.getElementById('menuDropdown').classList.toggle('show');
+}
+function closeMenu() {
+  document.getElementById('menuDropdown').classList.remove('show');
+}
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.dash-header-menu') && !e.target.closest('.menu-dropdown')) closeMenu();
+});
+
+// ===== NATIVE BACK NAVIGATION =====
+function handleBackClick() {
+  if (detailPageStack.length === 0) {
+    backToDashboard();
+    return;
+  }
+  const prevPage = detailPageStack.pop();
+  navigateToPage(prevPage);
+}
+
+function navigateToPage(pageId) {
+  document.getElementById('perolehanDetailPage').classList.remove('show');
+  document.getElementById('absensiDetailPage').classList.remove('show');
+  document.getElementById('dashboardPage').classList.remove('show');
+
+  if (pageId === 'dashboard') {
+    document.getElementById('dashboardPage').classList.add('show');
+    detailPageStack = [];
+  } else if (pageId === 'perolehan') {
+    document.getElementById('perolehanDetailPage').classList.add('show');
+    renderPerolehanDetail();
+  } else if (pageId.startsWith('absensi:')) {
+    const programId = pageId.split(':')[1];
+    document.getElementById('absensiDetailPage').classList.add('show');
+    const program = absensiProgramList.find(p => p.id === programId);
+    if (program) {
+      document.getElementById('absensiDetailTitle').textContent = 'Absensi ' + capitalizeWords(program.nama);
+    }
+    renderAbsensiDetail(programId);
+  }
+}
+
+function pushDetailPage(pageId) {
+  let currentPage = 'dashboard';
+  if (document.getElementById('perolehanDetailPage').classList.contains('show')) {
+    currentPage = 'perolehan';
+  } else if (document.getElementById('absensiDetailPage').classList.contains('show')) {
+    const currentProgramId = getCurrentAbsensiProgramId();
+    if (currentProgramId) currentPage = 'absensi:' + currentProgramId;
+  }
+  detailPageStack.push(currentPage);
+  navigateToPage(pageId);
+}
+
+function getCurrentAbsensiProgramId() {
+  const titleEl = document.getElementById('absensiDetailTitle');
+  const title = titleEl.textContent;
+  const program = absensiProgramList.find(p => ('Absensi ' + capitalizeWords(p.nama)) === title);
+  return program ? program.id : null;
+}
+
+// ===== PEROLEHAN DETAIL =====
+function showPerolehanDetail() {
+  pushDetailPage('perolehan');
+}
+
+function renderPerolehanDetail() {
+  const userId = currentLoggedInUser.id;
+  const history = perolehanList.filter(p => p.userId === userId).sort((a,b) => (b.tanggalInput || b.bulan).localeCompare(a.tanggalInput || a.bulan));
+  const container = document.getElementById('perolehanDetailList');
+  if (history.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:30px;color:#999;">Belum ada riwayat perolehan.</div>';
+    return;
+  }
+  container.innerHTML = history.map(p => {
+    const tglDisplay = p.tanggalInput ? formatTanggal(p.tanggalInput) : formatBulanLabel(p.bulan);
+    const juzText = p.juzList && p.juzList.length ? 'Juz ' + p.juzList.join(', ') : (p.juz || '');
+    const halamanText = p.halaman ? esc(p.halaman) : '';
+    let juzHalamanDisplay = juzText;
+    if (halamanText) {
+      juzHalamanDisplay = juzText ? juzText + ' - ' + halamanText : halamanText;
+    }
+    return '<div class="detail-item">' +
+      '<div class="detail-item-title">Tanggal input</div>' +
+      '<div class="detail-item-value">' + esc(tglDisplay) + '</div>' +
+      '<div class="detail-item-value" style="margin-top:6px;">' + esc(juzHalamanDisplay) + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+// ===== ABSENSI DETAIL =====
+function showAbsensiDetail(programId) {
+  pushDetailPage('absensi:' + programId);
+}
+
+function renderAbsensiDetail(programId) {
+  const userId = currentLoggedInUser.id;
+  const entriList = absensiList.filter(a => a.absensiProgramId === programId && a.peserta.includes(userId)).sort((a,b) => b.tanggal.localeCompare(a.tanggal));
+  const container = document.getElementById('absensiDetailList');
+  if (entriList.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:30px;color:#999;">Belum ada entri absensi.</div>';
+    return;
+  }
+  container.innerHTML = entriList.map(a => {
+    const status = getStatusRekap(a, userId);
+    const hadirData = (a.hadir || []).find(h => h.id === userId);
+    let statusText = 'Absen';
+    if (hadirData) {
+      switch(hadirData.status) {
+        case 'Hadir': statusText = 'Hadir'; break;
+        case 'Telat': statusText = 'Telat'; break;
+        case 'Sakit': statusText = 'Sakit'; break;
+        case 'Izin': statusText = 'Izin'; break;
+        case 'Pulang': statusText = 'Pulang'; break;
+      }
+    } else if (status === 'Belum Hadir') {
+      statusText = 'Belum Hadir';
+    }
+    const tanggalLengkap = formatTanggal(a.tanggal);
+    return '<div class="detail-item">' +
+      '<div class="detail-item-combined">' +
+      '<span class="tanggal-text">' + esc(tanggalLengkap) + '</span>' +
+      '<span class="separator">-</span>' +
+      '<span class="status-text">' + esc(statusText) + '</span>' +
+      '</div>' +
+      '</div>';
+  }).join('');
+}
+
+function backToDashboard() {
+  document.getElementById('perolehanDetailPage').classList.remove('show');
+  document.getElementById('absensiDetailPage').classList.remove('show');
+  document.getElementById('dashboardPage').classList.add('show');
+  detailPageStack = [];
+}
+
+// ===== QR CODE =====
+function showQRCode() {
+  closeMenu();
+  const user = dataList.find(u => u.id === currentLoggedInUser.id);
+  if (!user) return;
+  const modal = document.getElementById('qrModal');
+  modal.style.display = 'flex';
+  const box = document.getElementById('qrDisplay');
+  box.innerHTML = '';
+  const content = 'ACCESS:' + user.kodeAkses;
+  document.getElementById('qrCodeText').textContent = content;
+  try { new QRCode(box, { text: content, width: 180, height: 180, colorDark: '#1B8A4A', correctLevel: QRCode.CorrectLevel.H }); } catch(e) {}
+}
+function closeQRModal() { document.getElementById('qrModal').style.display = 'none'; }
+
+// ===== KEYBOARD & HARDWARE BACK =====
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && document.getElementById('loginPage').style.display !== 'none') doLogin();
+  if (e.key === 'Escape') {
+    closeQRModal();
+    closeMenu();
+  }
+});
+
+window.addEventListener('popstate', function(event) {
+  if (document.getElementById('perolehanDetailPage').classList.contains('show') ||
+      document.getElementById('absensiDetailPage').classList.contains('show')) {
+    event.preventDefault();
+    handleBackClick();
+    if (detailPageStack.length > 0 || document.getElementById('dashboardPage').classList.contains('show')) {
+      history.pushState({ page: 'detail' }, '', '');
+    }
+  }
+});
+
+function pushDetailState() {
+  if (history.state && history.state.page === 'detail') return;
+  history.pushState({ page: 'detail' }, '', '');
+}
+
+const originalPushDetailPage = pushDetailPage;
+pushDetailPage = function(pageId) {
+  pushDetailState();
+  originalPushDetailPage(pageId);
+};
+
+// ===== INIT =====
+loadData();
+</script>
+</body>
+</html>
